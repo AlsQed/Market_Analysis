@@ -1,0 +1,8 @@
+/chromedriver-win64
+/chromedriver-mac-x64
+.env
+__pycache__/
+data/
+.market/
+.DS_Store
+*.pyc
