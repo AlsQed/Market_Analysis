@@ -5,10 +5,12 @@ Uses spaCy NER to extract organisations, then maps to tickers / sectors.
 import spacy
 import finnhub
 import yfinance as yf
+import logging
 from functools import lru_cache
 from config import SPACY_MODEL, FINNHUB_API_KEY
 
 _nlp = None
+log = logging.getLogger(__name__)
 
 
 def _get_nlp():
@@ -33,8 +35,16 @@ def extract_entities(text: str) -> list[str]:
 @lru_cache(maxsize=512)
 def map_entity_to_ticker(entity_name: str) -> str | None:
     """Use Finnhub symbol lookup to resolve a company name to a US ticker."""
+    if not entity_name or len(entity_name.strip()) < 2:
+        return None
+
     client = finnhub.Client(api_key=FINNHUB_API_KEY)
-    result = client.symbol_lookup(entity_name)
+    try:
+        result = client.symbol_lookup(entity_name)
+    except Exception as e:
+        log.warning("symbol_lookup failed for entity '%s': %s", entity_name, e)
+        return None
+
     for match in result.get("result", []):
         sym = match.get("symbol", "")
         # Prefer US equity (no dot in symbol)

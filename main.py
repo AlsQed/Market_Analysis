@@ -1,7 +1,7 @@
 
 """
 Main entry point:
-1. Collect news (Finnhub) and filings (SEC EDGAR)
+1. Collect news (Finnhub)
 2. NER entity extraction + sector mapping
 3. FinBERT sentiment analysis
 4. Sector aggregation + market overall
@@ -17,7 +17,6 @@ from datetime import datetime
 
 from config import DATA_DIR, NOTIFY_RECIPIENTS
 from collectors.finnhub_news import fetch_news
-from collectors.sec_edgar import fetch_filings
 from collectors.price_fetcher import fetch_prices
 from nlp.entity_recognizer import enrich_news
 from nlp.finbert_analyzer import FinBertAnalyzer
@@ -75,12 +74,6 @@ def run(date_str=None, tickers=None):
     log.info("Fetching Finnhub news (tickers=%s)...", tickers or "general")
     news_list = fetch_news(tickers=tickers or None, max_count=50)
     log.info("Finnhub news: %d items", len(news_list))
-
-    if tickers:
-        log.info("Fetching SEC EDGAR filings...")
-        filings = fetch_filings(tickers, filing_types=["8-K"], max_count=10)
-        log.info("SEC filings: %d items", len(filings))
-        news_list.extend(filings)
 
     # --- Step 2: NER + sector mapping ---
     log.info("Running NER + sector mapping...")

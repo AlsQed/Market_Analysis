@@ -5,9 +5,29 @@ import os
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 
+
+def _load_local_env() -> None:
+    """Load key-value pairs from .env into process env if not already set."""
+    env_path = os.path.join(BASE_DIR, ".env")
+    if not os.path.exists(env_path):
+        return
+
+    with open(env_path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = value
+
+
+_load_local_env()
+
 # --- Data sources ---
 FINNHUB_API_KEY = os.environ.get("FINNHUB_API_KEY", "")
-SEC_EDGAR_USER_AGENT = os.environ.get("SEC_EDGAR_USER_AGENT", "MarketSentiment admin@example.com")
 
 # --- NLP models ---
 FINBERT_MODEL = "ProsusAI/finbert"

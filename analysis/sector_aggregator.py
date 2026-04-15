@@ -4,7 +4,6 @@ Aggregate per-news sentiment scores into sector-level and market-level indices.
 
 # Source credibility weights
 _SOURCE_WEIGHTS = {
-    "sec_edgar": 1.5,
     "finnhub": 1.0,
 }
 

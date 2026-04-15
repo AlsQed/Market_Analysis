@@ -76,19 +76,5 @@ def evaluate_alerts(sector_sentiment: list[dict],
                 })
                 cooldowns[key] = time.time()
 
-    # --- Rule 3: SEC 8-K filing ---
-    for item in news_list:
-        if item.get("source") == "sec_edgar" and item.get("filing_type") == "8-K":
-            key = f"sec_8k_{item.get('id', '')}"
-            if not _is_cooled_down(key, cooldowns):
-                alerts.append({
-                    "type": "sec_8k_filing",
-                    "severity": "medium",
-                    "message": f"SEC 8-K: {item.get('headline', '')}",
-                    "details": {"id": item.get("id"),
-                                "tickers": item.get("tickers", [])},
-                })
-                cooldowns[key] = time.time()
-
     _save_cooldowns(cooldowns)
     return alerts
