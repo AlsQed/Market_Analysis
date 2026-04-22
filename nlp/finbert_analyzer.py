@@ -1,30 +1,60 @@
 
 """
 FinBERT sentiment analysis module.
-Based on Hugging Face transformers with support for long-text chunking.
+Supports local-first model loading and long-text chunking.
 """
+import os
+
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from transformers import pipeline
 import torch
-from config import FINBERT_MODEL
+from config import FINBERT_MODEL, FINBERT_LOCAL_MODEL_DIR, FINBERT_LOCAL_ONLY
 
 _MODEL_NAME = FINBERT_MODEL
 
 
 class FinBertAnalyzer:
-	def __init__(self, model_name=_MODEL_NAME, device=None):
-		self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-		self.model = AutoModelForSequenceClassification.from_pretrained(model_name)
+	def __init__(self, model_name=_MODEL_NAME, device=None, local_files_only=None):
+		model_ref, force_local = self._resolve_model_reference(model_name)
+		if local_files_only is None:
+			local_files_only = FINBERT_LOCAL_ONLY or force_local
+
+		self.tokenizer = AutoTokenizer.from_pretrained(
+			model_ref,
+			local_files_only=local_files_only,
+		)
+		self.model = AutoModelForSequenceClassification.from_pretrained(
+			model_ref,
+			local_files_only=local_files_only,
+		)
 		if device is None:
 			self.device = 0 if torch.cuda.is_available() else -1
 		else:
 			self.device = device
-		self.nlp = pipeline("sentiment-analysis", model=self.model, tokenizer=self.tokenizer,
-		                     device=self.device, truncation=True, max_length=512)
+		self.nlp = pipeline(
+			"sentiment-analysis",
+			model=self.model,
+			tokenizer=self.tokenizer,
+			device=self.device,
+			truncation=True,
+			max_length=512,
+		)
+
+	@staticmethod
+	def _resolve_model_reference(default_model_name: str) -> tuple[str, bool]:
+		local_dir = FINBERT_LOCAL_MODEL_DIR.strip()
+		if local_dir:
+			if os.path.isdir(local_dir):
+				return local_dir, True
+			if FINBERT_LOCAL_ONLY:
+				raise FileNotFoundError(
+					f"FINBERT_LOCAL_MODEL_DIR does not exist: {local_dir}"
+				)
+		return default_model_name, False
 
 	def analyze(self, text):
 		"""
-		Analyze a short text (≤512 tokens). Returns label and confidence score.
+		Analyze a short text (<=512 tokens). Returns label and confidence score.
 		"""
 		if not text or not text.strip():
 			return {"label": "neutral", "score": 0.0}
@@ -62,7 +92,7 @@ class FinBertAnalyzer:
 
 
 if __name__ == "__main__":
-	analyzer = FinBertAnalyzer()
-	sample = "The company's profit increased significantly."
-	print(analyzer.analyze(sample))
+    analyzer = FinBertAnalyzer()
+    sample = "The company's profit increased significantly."
+    print(analyzer.analyze(sample))
 

@@ -1,14 +1,28 @@
-"""
-Finnhub news collector.
-Fetches company news and general market news via the Finnhub REST API.
-"""
-import finnhub
+"""Finnhub news collector (incremental)."""
 import logging
 import time
 from datetime import datetime, timedelta
-from config import FINNHUB_API_KEY
+
+import finnhub
+
+from config import (
+    FINNHUB_API_KEY,
+    FINNHUB_RATE_LIMIT_MAX_CALLS,
+    FINNHUB_RATE_LIMIT_PERIOD_SECONDS,
+    INCREMENTAL_SAFETY_MARGIN_MINUTES,
+)
+from collectors.rate_limiter import RateLimiter
 
 log = logging.getLogger(__name__)
+
+_RATE_LIMITER = RateLimiter(
+    max_calls=FINNHUB_RATE_LIMIT_MAX_CALLS,
+    period_seconds=FINNHUB_RATE_LIMIT_PERIOD_SECONDS,
+)
+
+
+def get_rate_limiter():
+    return _RATE_LIMITER
 
 
 def _client():
@@ -16,81 +30,94 @@ def _client():
 
 
 def _request_with_retry(callable_obj, *args, retries=3, delay_seconds=2, **kwargs):
-    """Retry transient API failures a few times before surfacing the error."""
     last_error = None
     for attempt in range(1, retries + 1):
         try:
+            _RATE_LIMITER.acquire()
             return callable_obj(*args, **kwargs)
         except Exception as e:
             last_error = e
             if attempt == retries:
                 break
-            log.warning("Finnhub request failed (attempt %d/%d): %s", attempt, retries, e)
+            log.warning("Finnhub request failed (%d/%d): %s", attempt, retries, e)
             time.sleep(delay_seconds)
     raise last_error
 
 
-def fetch_news(tickers=None, category="general", days_back=3, max_count=50):
-    """
-    Return a list of news dicts.
-
-    If *tickers* is provided, fetch company-specific news for each ticker.
-    Otherwise fetch general market news for *category* (general / forex / crypto / merger).
-    """
+def fetch_news(tickers=None, since=None, days_back=3, max_per_ticker=30, seen_ids=None):
     if not FINNHUB_API_KEY:
-        log.error("FINNHUB_API_KEY is empty. Set it in environment or .env.")
-        return []
+        log.error("FINNHUB_API_KEY is empty.")
+        return [], {}
+    if not tickers:
+        log.warning("No tickers provided; skip fetch.")
+        return [], {}
+
+    since = since or {}
+    seen_ids = seen_ids or set()
+    safety = timedelta(minutes=INCREMENTAL_SAFETY_MARGIN_MINUTES)
+    now = datetime.utcnow()
+    today_str = now.strftime("%Y-%m-%d")
 
     client = _client()
-    today = datetime.now().strftime("%Y-%m-%d")
-    from_date = (datetime.now() - timedelta(days=days_back)).strftime("%Y-%m-%d")
-    raw_items = []
+    out = []
+    fetched_until = {}
 
-    if tickers:
-        for ticker in tickers:
-            try:
-                items = _request_with_retry(client.company_news, ticker, _from=from_date, to=today)
-            except Exception as e:
-                log.error("Failed to fetch Finnhub company news for %s: %s", ticker, e)
-                continue
-            for item in items:
-                item["_ticker"] = ticker
-            raw_items.extend(items)
-    else:
+    for ticker in tickers:
+        last = since.get(ticker)
+        if last:
+            from_dt = last - safety
+        else:
+            from_dt = now - timedelta(days=days_back)
+        min_ts = from_dt.timestamp()
+        from_str = from_dt.strftime("%Y-%m-%d")
+
         try:
-            raw_items = _request_with_retry(client.general_news, category, min_id=0)
+            items = _request_with_retry(
+                client.company_news, ticker, _from=from_str, to=today_str
+            )
         except Exception as e:
-            log.error("Failed to fetch Finnhub general news: %s", e)
-            return []
-
-    news_data = []
-    seen_ids = set()
-    for item in raw_items:
-        nid = item.get("id")
-        if nid in seen_ids:
+            log.error("fetch failed for %s: %s", ticker, e)
             continue
-        seen_ids.add(nid)
 
-        related = item.get("related", "")
-        related_tickers = [t.strip() for t in related.split(",") if t.strip()] if related else []
-        if not related_tickers and "_ticker" in item:
-            related_tickers = [item["_ticker"]]
+        kept = []
+        for item in items:
+            ts = item.get("datetime", 0)
+            if ts < min_ts:
+                continue
+            nid = item.get("id")
+            if nid is None:
+                continue
+            if str(nid) in seen_ids:
+                continue
+            kept.append(item)
+        kept.sort(key=lambda x: x.get("datetime", 0), reverse=True)
+        kept = kept[:max_per_ticker]
 
-        news_data.append({
-            "id": str(nid),
-            "source": "finnhub",
-            "headline": item.get("headline", ""),
-            "summary": item.get("summary", ""),
-            "url": item.get("url", ""),
-            "published": datetime.fromtimestamp(item.get("datetime", 0)).isoformat(),
-            "related_tickers": related_tickers,
-        })
-        if len(news_data) >= max_count:
-            break
+        for item in kept:
+            related = item.get("related", "")
+            related_tickers = (
+                [t.strip() for t in related.split(",") if t.strip()] if related else []
+            )
+            if not related_tickers:
+                related_tickers = [ticker]
+            out.append({
+                "id": str(item.get("id")),
+                "source": "finnhub",
+                "headline": item.get("headline", ""),
+                "summary": item.get("summary", ""),
+                "url": item.get("url", ""),
+                "published": datetime.fromtimestamp(item.get("datetime", 0)).isoformat(),
+                "related_tickers": related_tickers,
+            })
 
-    return news_data
+        fetched_until[ticker] = now
 
+    seen_run = set()
+    deduped = []
+    for item in out:
+        if item["id"] in seen_run:
+            continue
+        seen_run.add(item["id"])
+        deduped.append(item)
 
-if __name__ == "__main__":
-    for n in fetch_news(tickers=["AAPL"], max_count=3):
-        print(n["headline"])
+    return deduped, fetched_until

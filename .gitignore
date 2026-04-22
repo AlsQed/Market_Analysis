@@ -1,6 +1,7 @@
 /chromedriver-win64
 /chromedriver-mac-x64
 .env
+.nlp/
 __pycache__/
 data/
 .market/

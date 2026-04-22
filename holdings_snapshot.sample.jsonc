@@ -1,0 +1,117 @@
+{
+  // Schema version for backward/forward compatibility.
+  "schema_version": "1.0",
+
+  // Unique snapshot id: <yyyymmdd>-<hhmmss>-<hash8>
+  "snapshot_id": "20260421-220500-9f3a1b2c",
+
+  // Snapshot generation time in UTC.
+  "generated_at_utc": "2026-04-21T14:05:00Z",
+
+  // Trading date in exchange local calendar.
+  "market_date": "2026-04-21",
+
+  // Data source: tws | connector | manual
+  "source": "manual",
+
+  // Scope info for this snapshot.
+  "account_scope": {
+    "broker": "IBKR",
+    "accounts": ["U1234567"],
+    "base_currency": "USD"
+  },
+
+  // Position list used by downstream analysis.
+  "positions": [
+    {
+      "account_id": "U1234567",
+      "symbol": "AAPL",
+      "market": "us",
+      "name": "Apple Inc.",
+      "quantity": 120,
+      "avg_cost": 178.52,
+      "currency": "USD",
+      "market_price": 191.34,
+      "market_value": 22960.8,
+      "unrealized_pnl": 1538.4,
+      "weight_pct": 0.312,
+      "sector": "Technology",
+      "aliases": ["Apple", "Apple Inc", "AAPL"],
+      "updated_at": "2026-04-21T14:04:50Z"
+    },
+    {
+      "account_id": "U1234567",
+      "symbol": "TSLA",
+      "market": "us",
+      "name": "Tesla Inc.",
+      "quantity": 60,
+      "avg_cost": 164.2,
+      "currency": "USD",
+      "market_price": 171.8,
+      "market_value": 10308.0,
+      "unrealized_pnl": 456.0,
+      "weight_pct": 0.14,
+      "sector": "Automotive",
+      "aliases": ["Tesla", "Tesla Inc", "TSLA"],
+      "updated_at": "2026-04-21T14:04:50Z"
+    },
+    {
+      "account_id": "U1234567",
+      "symbol": "0700.HK",
+      "market": "hk",
+      "name": "Tencent Holdings Ltd.",
+      "quantity": 500,
+      "avg_cost": 296.4,
+      "currency": "HKD",
+      "market_price": 304.2,
+      "market_value": 152100.0,
+      "unrealized_pnl": 3900.0,
+      "weight_pct": 0.201,
+      "sector": "Communication Services",
+      "aliases": ["Tencent", "Tencent Holdings", "0700.HK"],
+      "updated_at": "2026-04-21T14:04:50Z"
+    }
+  ],
+
+  // Derived watchlist for monitoring scheduler.
+  "watchlist": [
+    {
+      "symbol": "AAPL",
+      "market": "us",
+      "primary_name": "Apple Inc.",
+      "aliases": ["Apple", "Apple Inc", "AAPL"],
+      "priority": "core",
+      "news_enabled": true
+    },
+    {
+      "symbol": "TSLA",
+      "market": "us",
+      "primary_name": "Tesla Inc.",
+      "aliases": ["Tesla", "Tesla Inc", "TSLA"],
+      "priority": "normal",
+      "news_enabled": true
+    },
+    {
+      "symbol": "0700.HK",
+      "market": "hk",
+      "primary_name": "Tencent Holdings Ltd.",
+      "aliases": ["Tencent", "Tencent Holdings", "0700.HK"],
+      "priority": "normal",
+      "news_enabled": true
+    }
+  ],
+
+  // Quality metrics for freshness/completeness checks.
+  "quality": {
+    "completeness_score": 0.98,
+    "stale_minutes": 0,
+    "missing_price_count": 0,
+    "warnings": []
+  },
+
+  // Reserved extension area for future modules.
+  "reserved": {
+    "portfolio_tags": ["growth", "us-hk-mix"],
+    "notes": "sample file for daily report pipeline tests"
+  }
+}
